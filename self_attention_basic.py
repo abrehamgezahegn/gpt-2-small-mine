@@ -20,6 +20,7 @@ input_vectors = torch.tensor(
 
 # For reproduciable numbers and simplicity, we are going
 # to use fixed numbers for input_vectors
+# the book I am following uses the above exact numbers
 
 # context_length = 6
 # vocab_size = 50257
@@ -105,7 +106,7 @@ eg. [0.43, 0.15, 0.89]
 
 Attention    w1                   
 weight  
-w_i is (1,3) 
+w_i is (3, ) 
 
 
 Context       x1*w1[0] or x1*w[1][0]
@@ -119,7 +120,7 @@ vector            +
                  = 
                 cv1 
 
-cv_i is (1,3)
+cv_i is (3, )
 
 """
 
