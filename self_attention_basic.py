@@ -86,7 +86,7 @@ context_vectors = torch.zeros(6, 3)
 
 context_vectors = torch.zeros(6, 3)
 for i, _ in enumerate(input_vectors):
-    cv_i = torch.zeros(1, 3)
+    cv_i = torch.zeros(3)
     for j, x_j in enumerate(input_vectors):
         # sum of all input vectors multiplied by
         # corresponding attention weight
