@@ -1,5 +1,11 @@
 import torch
 
+"""
+What we have here is a basic self attention layer of transformer
+we computer context vector for each input vector
+it's simple because the layer's wieght are not trainable
+"""
+
 # text = "Your journey starts with one step"
 input_vectors = torch.tensor(
     [
@@ -76,12 +82,46 @@ print("torch.empty(3) ", torch.zeros(3))
 
 context_vectors = torch.zeros(6, 3)
 
-for j, aw_j in enumerate(attention_weights):
-    cv_j = torch.zeros(1, 3)
-    for i, x_i in enumerate(input_vectors):
-        cv_j += x_i * aw_j[i]
 
-    context_vectors[j] = cv_j
+context_vectors = torch.zeros(6, 3)
+for i, _ in enumerate(input_vectors):
+    cv_i = torch.zeros(1, 3)
+    for j, x_j in enumerate(input_vectors):
+        # sum of all input vectors multiplied by
+        # corresponding attention weight
+        # of current vector
+        cv_i += x_j * attention_weights[i][j]
+
+    context_vectors[i] = cv_i
+
+
+"""
+Text:        Your    joureny     starts      with    one     step
+
+Input        x1      x2          x3          x4      x5      x6
+vector 
+x_i is (1,3) 
+eg. [0.43, 0.15, 0.89]
+
+Attention    w1                   
+weight  
+w_i is (1,3) 
+
+
+Context       x1*w1[0] or x1*w[1][0]
+vector            +
+              x2*w1[2]
+                 +
+                 .
+                 +
+                 .
+               x6*w1[6]
+                 = 
+                cv1 
+
+cv_i is (1,3)
+
+"""
 
 print("context vectors ", context_vectors)
 
