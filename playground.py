@@ -1,3 +1,5 @@
+import torch
+
 a = "the cat sat on the mat, while the dog sat on the floor"
 a = a.split(" ")
 
@@ -16,3 +18,20 @@ for i in range(0, len(a) - max_length, stride):
     print("target: ", target)
     print()
     print()
+
+
+a = torch.empty(10).reshape((2, 5))
+print("a ", a)
+#
+# a = [
+#     [0, 0, 0, 0, 0],
+#     [0, 0, 0, 0, 0],
+# ]
+#
+
+print("a dim ", a.dim())
+# 2
+
+
+print("a shape ", a.shape)
+# (2,5)

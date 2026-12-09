@@ -1,0 +1,91 @@
+import torch
+
+# text = "Your journey starts with one step"
+input_vectors = torch.tensor(
+    [
+        [0.43, 0.15, 0.89],  # Your (x^1)
+        [0.55, 0.87, 0.66],  # journey (x^2)
+        [0.57, 0.85, 0.64],  # starts (x^3)
+        [0.22, 0.58, 0.33],  # with (x^4)
+        [0.77, 0.25, 0.10],  # one (x^5)
+        [0.05, 0.80, 0.55],  # step (x^6)
+    ]
+)
+
+# For reproduciable numbers and simplicity, we are going
+# to use fixed numbers for input_vectors
+
+# context_length = 6
+# vocab_size = 50257
+
+# data_loader = create_dataloader_v1(
+#     batch_size=1,
+#     max_length=context_length,
+#     stride=context_length,
+#     text=text,
+#     shuffle=False,
+# )
+
+# data_iter = iter(data_loader)
+# input_tokens, target_tokens = next(data_iter)
+# input_tokens = input_tokens[0]
+
+# print("input tokens ", input_tokens)
+
+# token_embedding_layer = torch.nn.Embedding(vocab_size, context_length)
+
+# input_vectors = token_embedding_layer(input_tokens)
+# print("input vectors shape: ", input_vectors.shape)
+# print("input vectors: ", input_vectors)
+
+
+attention_scores = torch.empty(6, 6)
+
+for i, x_i in enumerate(input_vectors):
+    for j, x_j in enumerate(input_vectors):
+        attention_scores[i, j] = torch.dot(x_i, x_j)
+
+
+print("attention score: ", attention_scores)
+
+x0_attention_score = attention_scores[0]
+print("first: ", x0_attention_score)
+print("shape: ", x0_attention_score.shape)
+print("dim: ", x0_attention_score.ndim)
+
+# attention_wieghts = torch.empty(6, 6)
+
+
+def softmax_naive(vector):
+    return torch.exp(vector) / torch.exp(vector).sum(dim=0)
+
+
+# attention_weight = softmax_naive(attention_scores)
+attention_weights = attention_scores.softmax(dim=-1)
+
+print("atttention weight ", attention_weights)
+print("attention_wieght.sum() ", attention_weights.sum(dim=-1))
+# [1 , 1, 1, 1, 1, 1]
+# because of softmax
+
+# context_vectors = torch.empty(6, 6)
+context_vectors = torch.zeros(6, 3)
+
+print("torch.empty(3) ", torch.zeros(3))
+
+
+context_vectors = torch.zeros(6, 3)
+
+for j, aw_j in enumerate(attention_weights):
+    cv_j = torch.zeros(1, 3)
+    for i, x_i in enumerate(input_vectors):
+        cv_j += x_i * aw_j[i]
+
+    context_vectors[j] = cv_j
+
+print("context vectors ", context_vectors)
+
+
+# does the same thing
+context_vectors = attention_weights @ input_vectors
+print("context vectors ", context_vectors)
