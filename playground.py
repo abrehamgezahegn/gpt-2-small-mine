@@ -35,3 +35,24 @@ print("a dim ", a.dim())
 
 print("a shape ", a.shape)
 # (2,5)
+
+
+a = torch.tensor([0.5, 0.8, 0.6]) @ torch.tensor([[1.0, 3.0], [4.0, 5.0], [6.0, 7.0]])
+# tensor([7.3000, 9.7000])
+
+print(a)
+
+a = torch.tensor([10.0, 20.0, 30.0], dtype=torch.float32)
+
+a = torch.softmax(a, dim=0)
+
+
+torch.set_printoptions(sci_mode=False, precision=6)
+print("unscaled: ", a)
+
+
+a = torch.tensor([10.0, 20.0, 30.0], dtype=torch.float32)
+
+a = torch.softmax(a / 2, dim=-1)
+
+print("scaled: ", a)
