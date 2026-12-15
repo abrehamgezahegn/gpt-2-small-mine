@@ -1,5 +1,5 @@
 """
-Self attention with trainable wieghts
+Self attention with trainable wieghts (W_query, W_key and W_value)
 """
 
 import torch
@@ -83,14 +83,13 @@ cv = self_attention.forward(input_vectors)
 print("cv: ", cv)
 
 
-"""
-In this v2 class we use nn.Linear to initialize the
-weight matrices. It's more optimized initializing scheme.
-It's more stable and effective. 
-"""
-
-
 class SelfAttentin_v2(nn.Module):
+    """
+    In this v2 class we use nn.Linear to initialize the
+    weight matrices. It's more optimized initializing scheme.
+    It's more stable and effective.
+    """
+
     def __init__(self, d_in, d_out, qkv_bias=False):
         super().__init__()
         self.W_query = nn.Linear(d_in, d_out, bias=qkv_bias)
@@ -138,3 +137,218 @@ cv1 = self_att_v1.forward(input_vectors)
 print("cv ", cv1)
 
 assert cv1.equal(cv2) == True
+
+
+"""
+Now let's introduce casual attention. Where we mask out future tokens ( words in our case ),
+from a token in the attention weight matrix
+"""
+
+queries = self_attention_v2.W_query(input_vectors)
+keys = self_attention_v2.W_key(input_vectors)
+values = self_attention_v2.W_value(input_vectors)
+
+
+attention_scores = queries @ keys.T
+attention_weights = torch.softmax(attention_scores / keys.shape[-1] ** 2, dim=-1)
+print("atttention weights ", attention_weights)
+
+
+context_length = attention_scores.shape[0]
+
+mask = torch.tril(torch.ones(context_length, context_length))
+
+print(mask)
+
+masked_att_weights = attention_weights * mask
+
+print("masked attention weights ", masked_att_weights)
+
+
+"""we renormalize so the sum of each row is 1"""
+summs = masked_att_weights.sum(dim=-1, keepdim=True)
+
+print("sums ", summs)
+
+masked_att_weights_1 = masked_att_weights / summs
+
+print("masked_att_weights_1 ", masked_att_weights_1)
+
+
+"""
+We can arrive to the same normalized att weights by masking
+the attention score using -Infinity and computing the softmax after.
+
+Why -Infinity?
+
+Because when we calculate softmax ( e**x / sum(e**x0 + ... e**x_n)
+if we use 0 instead of -Infinity. The masked values (0) will be replaced with
+e**0 / sum => which is not zero. We want 0.  
+
+But e**-Infinity is almost zero.
+"""
+
+mask = torch.triu(torch.ones(context_length, context_length), diagonal=1)
+
+print("mask ", mask)
+print("mask.bool() ", mask.bool())
+
+masked_att_scores = attention_scores.masked_fill(mask.bool(), -torch.inf)
+
+"""
+a.mask_fill(mask, n):
+
+replaces values in a with n 
+where corresponding value in mask is True. And leaves the rest 
+of the values alone
+
+eg.
+
+a = [[3,4], [1,6]]
+mask = [[False, True], [False, False ]]
+
+a.masked_fill(mask , -1000)
+ = [[3, -1000] , [1,6]]
+
+"""
+
+print("masked ", masked_att_scores)
+
+
+"""Now we normalize using softmax"""
+
+masked_att_weights_2 = torch.softmax(masked_att_scores / keys.shape[-1] ** 2, dim=-1)
+
+
+print("masked atte weights 2 ", masked_att_weights_2)
+print("masked att weight 1 ", masked_att_weights_1)
+
+
+# print("all close help: ", help(torch.allclose))
+# print((masked_att_weights_1 - masked_att_weights_2).abs().max())
+
+assert masked_att_weights_1.allclose(masked_att_weights_2) == True
+
+
+context_vector = masked_att_weights_2 @ values
+
+print("context vector ", context_vector)
+
+
+"""
+Now let's introduce dropout.
+
+Dropout randomly dropping units in the attention weight. Effectively
+zeroing them. This prevent the model from overly relying on specific
+attention connctions. 
+
+And let's it spread it reliance across multiple connections. 
+
+[A bit fuzzy to me currently]
+"""
+
+torch.manual_seed(123)
+dropout = torch.nn.Dropout(0.5)
+ones = torch.ones(6, 6)
+
+print("ones ", ones)
+dropped = dropout(ones)
+print("dropped ", dropped)
+
+"""
+The undropped values (units) are scaled up by 1/0.5 = 2. Not sure why yet.
+"""
+
+
+dropped_masked_att_weights_2 = dropout(masked_att_weights_2)
+
+print("dropped att weights: ", dropped_masked_att_weights_2)
+
+
+class CasualAttention(nn.Module):
+    def __init__(self, d_in, d_out, context_length, dropout, qkv_bias=False):
+        super().__init__()
+        self.W_query = nn.Linear(d_in, d_out, bias=qkv_bias)
+        self.W_key = nn.Linear(d_in, d_out, bias=qkv_bias)
+        self.W_value = nn.Linear(d_in, d_out, bias=qkv_bias)
+
+        self.context_length = context_length
+
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x):
+        batch, context_length, embedding_size = x.shape
+        queries = self.W_query(x)
+        keys = self.W_key(x)
+        values = self.W_value(x)
+
+        attn_scores = queries @ keys.transpose(1, 2)
+        print("att scores ", attn_scores)
+
+        mask = torch.triu(
+            torch.ones(self.context_length, self.context_length), diagonal=1
+        )
+
+        masked_att_scores = attn_scores.masked_fill(mask.bool(), -torch.inf)
+        print("masked_att_scores", masked_att_scores)
+
+        att_weights = torch.softmax(masked_att_scores / keys.shape[-1] ** 0.5, dim=-1)
+
+        print("att weights ", att_weights)
+        att_weights = self.dropout(att_weights)
+
+        print("dropped out att weights ", att_weights)
+
+        cv = att_weights @ values
+        return cv
+
+
+batch = torch.stack((input_vectors, input_vectors), dim=0)
+context_length = batch.shape[1]
+d_in = batch.shape[-1]
+d_out = 2
+
+
+print("batch shape ", batch.shape[1])
+
+# ---------------------- Side --------------------------------------#
+a = torch.tensor([[[1, 2, 9], [3, 4, 5]], [[1, 2, 9], [3, 4, 5]]])
+
+
+b = a.transpose(0, 2)
+
+# print("a ", a)
+# print("b ", b)
+
+# print("a shape ", a.shape)
+# print("b shape ", b.shape)
+# ---------------------- Side --------------------------------------#
+
+ca = CasualAttention(d_in=d_in, d_out=2, context_length=context_length, dropout=0.0)
+
+context_vector = ca.forward(batch)
+print("context values ", context_vector)
+print("context values shape ", context_vector.shape)
+
+"""
+What is context vector?
+
+
+eg. for (6,6) attention weight and (6,2) values tensor
+first row of attn weight is how much x_1 gives attention to each token.
+first row of values tensor is the value of the first token.
+
+[cv_1, cv_2, cv_3, cv_4]
+
+
+cv_1 is w11 . v1 + w12 . v2 + ... + w16 . v6
+     = 0.34 . [0.6, 0.7] + 0.7 . [0.5, 0.2] ...
+
+ if we take the second item  0.7 . [0.5, 0.2]
+ it's like x_1 ( token 1) saying, I give 0.7 attention to you,
+ tell me your value, let me multiply my attention with it. 
+
+ x_1 keeps asking all the tokens and sums up the result vectors. 
+
+
+"""

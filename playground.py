@@ -56,3 +56,9 @@ a = torch.tensor([10.0, 20.0, 30.0], dtype=torch.float32)
 a = torch.softmax(a / 2, dim=-1)
 
 print("scaled: ", a)
+
+
+x = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
+mask = torch.tensor([[False, True], [False, False]])
+
+print(x.masked_fill(mask, 99.0))

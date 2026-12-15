@@ -18,32 +18,35 @@ input_vectors = torch.tensor(
     ]
 )
 
-# For reproduciable numbers and simplicity, we are going
-# to use fixed numbers for input_vectors
-# the book I am following uses the above exact numbers
+"""
+For reproduciable numbers and simplicity, we are going
+to use fixed numbers for input_vectors
+the book I am following uses the above exact numbers. But
+more realistic approach uses the data loader
 
-# context_length = 6
-# vocab_size = 50257
+context_length = 6
+vocab_size = 50257
 
-# data_loader = create_dataloader_v1(
-#     batch_size=1,
-#     max_length=context_length,
-#     stride=context_length,
-#     text=text,
-#     shuffle=False,
-# )
+data_loader = create_dataloader_v1(
+    batch_size=1,
+    max_length=context_length,
+    stride=context_length,
+    text=text,
+    shuffle=False,
+)
 
-# data_iter = iter(data_loader)
-# input_tokens, target_tokens = next(data_iter)
-# input_tokens = input_tokens[0]
+data_iter = iter(data_loader)
+input_tokens, target_tokens = next(data_iter)
+input_tokens = input_tokens[0]
 
-# print("input tokens ", input_tokens)
+print("input tokens ", input_tokens)
 
-# token_embedding_layer = torch.nn.Embedding(vocab_size, context_length)
+token_embedding_layer = torch.nn.Embedding(vocab_size, context_length)
 
-# input_vectors = token_embedding_layer(input_tokens)
-# print("input vectors shape: ", input_vectors.shape)
-# print("input vectors: ", input_vectors)
+input_vectors = token_embedding_layer(input_tokens)
+print("input vectors shape: ", input_vectors.shape)
+print("input vectors: ", input_vectors)
+"""
 
 
 attention_scores = torch.empty(6, 6)
