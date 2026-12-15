@@ -2,6 +2,7 @@
 Self attention with trainable wieghts (W_query, W_key and W_value)
 """
 
+import ipdb
 import torch
 from torch import nn
 
@@ -127,6 +128,7 @@ print(cv2)
 Let's give v1 class these weights and assert that the 
 context vector comes out the same
 """
+
 W_query = self_attention_v2.W_query.weight
 W_key = self_attention_v2.W_key.weight
 W_value = self_attention_v2.W_value.weight
@@ -349,6 +351,165 @@ cv_1 is w11 . v1 + w12 . v2 + ... + w16 . v6
  tell me your value, let me multiply my attention with it. 
 
  x_1 keeps asking all the tokens and sums up the result vectors. 
-
-
 """
+
+
+class MultiHeadAttentionWrapper(nn.Module):
+    """
+    In this simple multi head attention, we simply stack up the casual attention modules,
+    calcaulate the context vectors for each and concat the result.
+
+    If we set head = 2, d_out_2, we will have (2,6,4) context vectror.
+    2 batches, 6 tokens, and 4 embedding dimentions ( two embedding dimensions concatenated).
+
+    This approach is sequential and computationally expensive.
+    """
+
+    def __init__(self, d_in, d_out, context_length, dropout, heads, qkv_bias=False):
+        self.heads = [
+            CasualAttention(d_in, d_out, context_length, dropout, qkv_bias)
+            for item in range(heads)
+        ]
+
+    def forward(self, x):
+        """
+        here we use toch.cat to concat the context vectors at their most inner dim (-1)
+        """
+        return torch.cat([head.forward(x) for head in self.heads], dim=-1)
+
+
+batch = torch.stack((input_vectors, input_vectors), dim=0)
+context_length = batch.shape[1]
+d_in = batch.shape[-1]
+d_out = 2
+
+
+mha_w = MultiHeadAttentionWrapper(d_in, d_out, context_length, dropout=0, heads=2)
+
+multi_head_cv = mha_w.forward(batch)
+
+print("multi head att: ", multi_head_cv)
+print("shape: ", multi_head_cv.shape)
+
+
+class MiultiHeadAttention(nn.Module):
+    """
+    In this class we will compute the cv for both heads in one go. Making it computationally
+    effecient.
+    """
+
+    def __init__(self, d_in, d_out, context_length, dropout, num_heads, qkv_bias=False):
+        super().__init__()
+        self.W_query = nn.Linear(d_in, d_out, bias=qkv_bias)
+        self.W_key = nn.Linear(d_in, d_out, bias=qkv_bias)
+        self.W_value = nn.Linear(d_in, d_out, bias=qkv_bias)
+
+        self.dropout = nn.Dropout(dropout)
+
+        self.head_dim = d_out // num_heads
+        self.num_heads = num_heads
+
+        self.out_proj = nn.Linear(d_out, d_out)
+
+        self.register_buffer(
+            "mask", torch.triu(torch.ones(context_length, context_length), diagonal=1)
+        )
+
+    def forward(self, x):
+        b, num_tokens, d_in = x.shape
+        queries = self.W_query(x)
+        keys = self.W_key(x)
+        values = self.W_value(x)
+        ipdb.set_trace()
+        print("keys before ", keys)
+        queries = queries.view(b, num_tokens, self.num_heads, self.head_dim)
+        keys = keys.view(b, num_tokens, self.num_heads, self.head_dim)
+        values = keys.view(b, num_tokens, self.num_heads, self.head_dim)
+
+        queries = queries.transpose(1, 2)
+        keys = keys.transpose(1, 2)
+        values = values.transpose(1, 2)
+
+        attention_scores = queries @ keys.transpose(2, 3)
+
+        # mask
+        mask = torch.triu(torch.ones(num_tokens, num_tokens), diagonal=1)
+        attention_scores = attention_scores.masked_fill(mask.bool(), -torch.inf)
+
+        # calculate attention weight
+        attention_weights = torch.softmax(
+            attention_scores / keys.shape[-1] ** 0.5, dim=-1
+        )
+
+        # dropout
+        attention_weights = self.dropout(attention_weights)
+
+        context_vector = (attention_weights @ values).transpose(1, 2)
+
+        """
+        .contiguous here copies the tensor from memory 
+        so that it can be reshaped with view. 
+
+        contiguous().view is identical to .reshape 
+
+        transpose doesn't rewrite the tensor in memory, it just reads it
+        in a different stride. Same with .view it just reads it with a stride
+        that goes left to right without messing up the order. But if the given 
+        stride ( shape ) doesn't make sense for the algorithm, it has 
+        to copy the values to a different memory. that's what .contiguous does.
+
+        eg.
+        a = torch.arange(6).view(2, 3)
+        memory -> [0,1,2,3,4,5]
+        stride -> (3,1) 
+
+        a[0, 0] → 0×3 + 0×1 = 0 → memory[0] = 0
+        a[0, 1] → 0×3 + 1×1 = 1 → memory[1] = 1    next column: +1
+        a[0, 2] → 0×3 + 2×1 = 2 → memory[2] = 2
+        a[1, 0] → 1×3 + 0×1 = 3 → memory[3] = 3    next row: +3
+        a[1, 1] → 1×3 + 1×1 = 4 → memory[4] = 4
+        a[1, 2] → 1×3 + 2×1 = 5 → memory[5] = 5
+
+        print(a) -> [[0,1,2], [3,4,5]]
+        Underthe hood pytorch uses the stride to read the values and print them.
+
+        b = a.transpose(3,2)
+        memory -> [0,1,2,3,4,5]
+        stride -> (1, 3)
+        Same approach but using different stride
+
+        print(b) -> [[0,3], [1,4], [2,5]]
+
+        Now:
+        print(b.view(6))
+
+        we are asking for [0,3,1,4,2,5]
+        so pytorch has to use a stride to print
+        [0,1,2,3,4,5] as [0,3,1,4,2,5]
+
+        there is no such stride. so it raises.
+
+        .contiguous() helps here by coping b's values into another 
+        memory location in a way that the stride can be applied. Then .contiguous()
+        runs on that copy.
+
+        """
+        context_vector = context_vector.contiguous().view(b, num_tokens, d_out)
+
+        """"
+        Mix the head values together
+        """
+        context_vector = self.out_proj(context_vector)
+
+        return context_vector
+
+
+batch = torch.stack([input_vectors, input_vectors], dim=0)
+
+context_length = batch.shape[1]
+d_in = batch.shape[-1]
+d_out = 2
+
+mha = MiultiHeadAttention(d_in, d_out, context_length, dropout=0, num_heads=2)
+
+mha.forward(batch)

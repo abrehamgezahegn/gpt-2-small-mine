@@ -62,3 +62,37 @@ x = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
 mask = torch.tensor([[False, True], [False, False]])
 
 print(x.masked_fill(mask, 99.0))
+
+
+import torch
+
+keys = torch.arange(8).view(1, 2, 4)  # b=1, num_tokens=2, d_out=4
+print(keys)
+print(keys.view(1, 2, 2, 2))  # num_heads=2, head_dim=2
+
+from torch import nn
+
+W_key = nn.Linear(3, 4, bias=False)  # d_in=3, d_out=4 → 2 heads × head_dim 2
+print(W_key.weight.shape)
+
+
+x = torch.randn(2, 2, 6, 1).transpose(1, 2)  # head_dim = 1
+print(x.view(2, 6, 2).shape)
+
+y = torch.randn(2, 2, 6, 2)  # head_dim = 2
+print(y.view(2, 6, 4).shape)
+
+
+import torch
+
+a = torch.arange(6).view(2, 3)  # [[0, 1, 2],
+#  [3, 4, 5]]
+print()
+print()
+print("a.shape ", a.shape)
+print("torch.arange(6) ", torch.arange(6))
+print("torch.arange(6).shape ", torch.arange(6).shape)
+print("a ", a)
+print("a.transpose(0, 1) ", a.transpose(0, 1))
+print("a.transpose(0, 1).shape ", a.transpose(0, 1).shape)
+print(a.view(3, 2))
