@@ -418,10 +418,73 @@ class MiultiHeadAttention(nn.Module):
     def forward(self, x):
         b, num_tokens, d_in = x.shape
         queries = self.W_query(x)
+        ipdb.set_trace()
         keys = self.W_key(x)
         values = self.W_value(x)
-        ipdb.set_trace()
         print("keys before ", keys)
+        """
+        Here we split the query, key and value embedding dimensions between 
+        the number of heads. 
+
+        Eg. 
+        queries.shape = (2,6,2)
+
+        tensor([[[ 0.0880, -0.1386],
+         [ 0.2808,  0.0425],
+         [ 0.2911,  0.0437],
+         [ 0.1329,  0.0453],
+         [ 0.3952,  0.0535],
+         [ 0.0438,  0.0336]],
+
+        [[ 0.0880, -0.1386],
+         [ 0.2808,  0.0425],
+         [ 0.2911,  0.0437],
+         [ 0.1329,  0.0453],
+         [ 0.3952,  0.0535],
+         [ 0.0438,  0.0336]]], grad_fn=<UnsafeViewBackward0>)
+
+        queries.view(b, num_tokens, self.num_heads, self.head_dim).shape = (2,6,2,1)
+
+        We give each head 1 number in this case.
+        tensor([[[[ 0.0880],
+          [-0.1386]],
+
+         [[ 0.2808],
+          [ 0.0425]],
+
+         [[ 0.2911],
+          [ 0.0437]],
+
+         [[ 0.1329],
+          [ 0.0453]],
+
+         [[ 0.3952],
+          [ 0.0535]],
+
+         [[ 0.0438],
+          [ 0.0336]]],
+
+
+        [[[ 0.0880],
+          [-0.1386]],
+
+         [[ 0.2808],
+          [ 0.0425]],
+
+         [[ 0.2911],
+          [ 0.0437]],
+
+         [[ 0.1329],
+          [ 0.0453]],
+
+         [[ 0.3952],
+          [ 0.0535]],
+
+         [[ 0.0438],
+          [ 0.0336]]]], grad_fn=<ViewBackward0>)
+
+
+        """
         queries = queries.view(b, num_tokens, self.num_heads, self.head_dim)
         keys = keys.view(b, num_tokens, self.num_heads, self.head_dim)
         values = keys.view(b, num_tokens, self.num_heads, self.head_dim)
