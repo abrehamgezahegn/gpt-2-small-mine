@@ -96,3 +96,38 @@ print("a ", a)
 print("a.transpose(0, 1) ", a.transpose(0, 1))
 print("a.transpose(0, 1).shape ", a.transpose(0, 1).shape)
 print(a.view(3, 2))
+
+
+# ipdb.set_trace()
+emb = torch.nn.Embedding(3, 2)
+print(emb.weight)
+
+token_1 = torch.tensor([1])
+token_2 = torch.tensor([2])
+
+print(emb(token_1))
+
+
+input_1 = torch.tensor([1, 4, 3, 5])
+input_2 = torch.tensor([3, 6, 5, 9])
+
+inputs = torch.stack([input_1, input_2], dim=-1)
+print("inputs ", inputs)
+
+
+print("1e-5 ", 1e-5)
+
+
+from torch import nn
+
+
+class Basic(nn.Module):
+    def __init__(self):
+        super().__init__()
+        lay_1 = nn.Linear(3, 4)
+        import ipdb
+
+        ipdb.set_trace()
+
+
+b = Basic()

@@ -1,5 +1,4 @@
 import torch
-
 from data_loader import create_dataloader_v1
 
 with open("./the-verdict.txt", encoding="utf-8") as f:
@@ -59,6 +58,10 @@ print(embedding_layer(input_ids))
 
 vocab_size = 50257
 output_dim = 256
+
+import ipdb
+
+ipdb.set_trace()
 
 token_embedding_layer = torch.nn.Embedding(vocab_size, output_dim)
 
