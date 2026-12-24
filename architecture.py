@@ -1,32 +1,17 @@
 import tiktoken
 import torch
+from multi_head_attention import MiultiHeadAttention
 from torch import nn
 
 GPT_CFG = {
-    "n_layers": 10,
+    "n_layers": 10,  # Number of layers
     "vocab_size": 50_257,
     "emb_dim": 768,
     "drop_rate": 0.1,
     "context_length": 1024,
+    "n_heads": 12,  # Number of attention heads
+    "qkv_bias": False,
 }
-
-
-class DummyTransformerBlock(nn.Module):
-    def __init__(self):
-        super().__init__()
-
-    def forward(self, x):
-        return x
-
-
-class DummmyLayerNorm(nn.Module):
-    def __init__(self, emb_dim):
-        super().__init__()
-
-        print(emb_dim)
-
-    def forward(self, x):
-        return x
 
 
 class LayerNorm(nn.Module):
@@ -67,37 +52,40 @@ class GELU(nn.Module):
 
 import matplotlib.pyplot as plt
 
-gelu, relu = GELU(), nn.ReLU()
 
-x = torch.linspace(-3, 3, 100)
-y_gelu, y_relu = gelu(x), relu(x)
-import ipdb
+def plot_actv():
+    gelu, relu = GELU(), nn.ReLU()
 
-ipdb.set_trace()
+    x = torch.linspace(-3, 3, 100)
+    y_gelu, y_relu = gelu(x), relu(x)
+    import ipdb
 
-plt.figure(figsize=(8, 3))
+    ipdb.set_trace()
 
-for i, (y, label) in enumerate(zip([y_gelu, y_relu], ["GELU", "ReLU"]), 1):
-    plt.subplot(1, 2, i)
-    plt.plot(x, y)
-    plt.title(f"{label} activation function")
-    plt.xlabel("x")
-    plt.ylabel(f"{label}(x)")
-    plt.grid(True)
+    plt.figure(figsize=(8, 3))
 
-plt.tight_layout()
-plt.show()
+    for i, (y, label) in enumerate(zip([y_gelu, y_relu], ["GELU", "ReLU"]), 1):
+        plt.subplot(1, 2, i)
+        plt.plot(x, y)
+        plt.title(f"{label} activation function")
+        plt.xlabel("x")
+        plt.ylabel(f"{label}(x)")
+        plt.grid(True)
+
+    plt.tight_layout()
+    plt.show()
 
 
-torch.set_printoptions(sci_mode=False)
-batch_example = torch.rand(2, 5)
-norm = LayerNorm(batch_example.shape[-1])
-batch_example_norm = norm(batch_example)
-mean = batch_example_norm.mean(dim=-1, keepdim=True)
-var = batch_example_norm.var(dim=-1, unbiased=False, keepdim=True)
-import ipdb
+def test_layer_norm():
+    torch.set_printoptions(sci_mode=False)
+    batch_example = torch.rand(2, 5)
+    norm = LayerNorm(batch_example.shape[-1])
+    batch_example_norm = norm(batch_example)
+    mean = batch_example_norm.mean(dim=-1, keepdim=True)
+    var = batch_example_norm.var(dim=-1, unbiased=False, keepdim=True)
+    import ipdb
 
-ipdb.set_trace()
+    ipdb.set_trace()
 
 
 class FeedForward(nn.Module):
@@ -131,13 +119,76 @@ class FeedForward(nn.Module):
         return self.layers(x)
 
 
-ffn = FeedForward(GPT_CFG)
-x = torch.rand(2, 3, 768)
+def test_feed_forward():
+    ffn = FeedForward(GPT_CFG)
+    x = torch.rand(2, 3, 768)
 
-out = ffn(x)
-import ipdb
+    out = ffn(x)
+    import ipdb
 
-ipdb.set_trace()
+    ipdb.set_trace()
+
+
+class TransformerBlock(nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        self.mha = MiultiHeadAttention(
+            dropout=cfg["drop_rate"],
+            num_heads=cfg["n_heads"],
+            context_length=cfg["context_length"],
+            # context_length=6,
+            qkv_bias=cfg["qkv_bias"],
+            d_in=cfg["emb_dim"],
+            d_out=cfg["emb_dim"],
+        )
+
+        self.ff = FeedForward(cfg)
+        self.norm_1 = LayerNorm(emb_dim=cfg["emb_dim"])
+        self.norm_2 = LayerNorm(emb_dim=cfg["emb_dim"])
+        self.drop_shortcut = nn.Dropout(cfg["drop_rate"])
+
+    def forward(self, x):
+        shortcut = x
+        x = self.norm_1(x)
+        x = self.mha(x)
+        x = self.drop_shortcut(x)
+        x = x + shortcut
+
+        shortcut = x
+        x = self.norm_2(x)
+        x = self.ff(x)
+        x = self.drop_shortcut(x)
+        x = shortcut + x
+
+        return x
+
+
+def test_trf_block():
+    text_1 = "Dwight you ignorant bum"
+    text_2 = "Dwight you ignorant bum"
+
+    tokenizer = tiktoken.get_encoding("gpt2")
+    tokens_1 = tokenizer.encode(text_1)
+    tokens_2 = tokenizer.encode(text_2)
+    import ipdb
+
+    tok_emb = nn.Embedding(GPT_CFG["vocab_size"], GPT_CFG["emb_dim"])
+    ipdb.set_trace()
+
+    batch = torch.stack([torch.tensor(tokens_1), torch.tensor(tokens_2)])
+
+    batch = tok_emb(batch)
+
+    trf_block = TransformerBlock(GPT_CFG)
+
+    ipdb.set_trace()
+
+    out = trf_block(batch)
+
+    ipdb.set_trace()
+
+
+test_trf_block()
 
 
 class DummyGPTModel(nn.Module):
@@ -147,13 +198,13 @@ class DummyGPTModel(nn.Module):
         self.pos_emb = nn.Embedding(cfg["context_length"], cfg["emb_dim"])
         self.drop_emb = nn.Dropout(cfg["drop_rate"])
         self.trf_blocks = nn.Sequential(
-            *[DummyTransformerBlock() for _ in range(cfg["n_layers"])]
+            *[TransformerBlock(cfg) for _ in range(cfg["n_layers"])]
         )
         self.final_norm = LayerNorm(cfg["emb_dim"])
 
         """"
         Out head last dimension has size of vocab size because it 
-        output the probability of each voab item
+        output the probability of each vocab item
         """
         self.out_head = nn.Linear(cfg["emb_dim"], cfg["vocab_size"])
 
