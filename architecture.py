@@ -3,13 +3,36 @@ import torch
 from multi_head_attention import MiultiHeadAttention
 from torch import nn
 
+# gpt-2 small
+# GPT_CFG = {
+#     "n_layers": 12,  # Number of layers
+#     "vocab_size": 50_257,
+#     "emb_dim": 768,
+#     "drop_rate": 0.1,
+#     "context_length": 1024,
+#     "n_heads": 12,  # Number of attention heads
+#     "qkv_bias": False,
+# }
+
+# gpt-2-medium
+# GPT_CFG = {
+#     "n_layers": 24,  # Number of layers
+#     "vocab_size": 50_257,
+#     "emb_dim": 1024,
+#     "drop_rate": 0.1,
+#     "context_length": 1024,
+#     "n_heads": 16,  # Number of attention heads
+#     "qkv_bias": False,
+# }
+
+# gpt-2-large
 GPT_CFG = {
-    "n_layers": 10,  # Number of layers
+    "n_layers": 36,  # Number of layers
     "vocab_size": 50_257,
-    "emb_dim": 768,
+    "emb_dim": 1280,
     "drop_rate": 0.1,
     "context_length": 1024,
-    "n_heads": 12,  # Number of attention heads
+    "n_heads": 20,  # Number of attention heads
     "qkv_bias": False,
 }
 
@@ -58,9 +81,8 @@ def plot_actv():
 
     x = torch.linspace(-3, 3, 100)
     y_gelu, y_relu = gelu(x), relu(x)
-    import ipdb
 
-    ipdb.set_trace()
+    # ipdb.set_trace()
 
     plt.figure(figsize=(8, 3))
 
@@ -83,9 +105,8 @@ def test_layer_norm():
     batch_example_norm = norm(batch_example)
     mean = batch_example_norm.mean(dim=-1, keepdim=True)
     var = batch_example_norm.var(dim=-1, unbiased=False, keepdim=True)
-    import ipdb
 
-    ipdb.set_trace()
+    # ipdb.set_trace()
 
 
 class FeedForward(nn.Module):
@@ -124,9 +145,8 @@ def test_feed_forward():
     x = torch.rand(2, 3, 768)
 
     out = ffn(x)
-    import ipdb
 
-    ipdb.set_trace()
+    # ipdb.set_trace()
 
 
 class TransformerBlock(nn.Module):
@@ -170,10 +190,9 @@ def test_trf_block():
     tokenizer = tiktoken.get_encoding("gpt2")
     tokens_1 = tokenizer.encode(text_1)
     tokens_2 = tokenizer.encode(text_2)
-    import ipdb
 
     tok_emb = nn.Embedding(GPT_CFG["vocab_size"], GPT_CFG["emb_dim"])
-    ipdb.set_trace()
+    # ipdb.set_trace()
 
     batch = torch.stack([torch.tensor(tokens_1), torch.tensor(tokens_2)])
 
@@ -181,23 +200,23 @@ def test_trf_block():
 
     trf_block = TransformerBlock(GPT_CFG)
 
-    ipdb.set_trace()
+    # ipdb.set_trace()
 
     out = trf_block(batch)
 
-    ipdb.set_trace()
+    # ipdb.set_trace()
 
 
 test_trf_block()
 
 
-class DummyGPTModel(nn.Module):
+class GPTModel(nn.Module):
     def __init__(self, cfg):
         super().__init__()
         self.tok_emb = nn.Embedding(cfg["vocab_size"], cfg["emb_dim"])
         self.pos_emb = nn.Embedding(cfg["context_length"], cfg["emb_dim"])
         self.drop_emb = nn.Dropout(cfg["drop_rate"])
-        self.trf_blocks = nn.Sequential(
+        self.trf_blocks: TransformerBlock = nn.Sequential(
             *[TransformerBlock(cfg) for _ in range(cfg["n_layers"])]
         )
         self.final_norm = LayerNorm(cfg["emb_dim"])
@@ -206,26 +225,22 @@ class DummyGPTModel(nn.Module):
         Out head last dimension has size of vocab size because it 
         output the probability of each vocab item
         """
-        self.out_head = nn.Linear(cfg["emb_dim"], cfg["vocab_size"])
+        self.out_head = nn.Linear(cfg["emb_dim"], cfg["vocab_size"], bias=False)
 
     def forward(self, in_idx):
 
         # ipdb.set_trace()
-        batch, seq_len = in_idx.shape
+        batch_size, context_length = in_idx.shape
 
         tok_emb = self.tok_emb(in_idx)
-        # (2, 4, 768)
-        pos_emb = self.pos_emb(torch.arange(seq_len, device=in_idx.device))
+        pos_emb = self.pos_emb(torch.arange(context_length, device=in_idx.device))
 
         x = tok_emb + pos_emb
-        # (2, 4, 768)
 
         x = self.drop_emb(x)
         x = self.trf_blocks(x)
 
-        import ipdb
-
-        ipdb.set_trace()
+        # ipdb.set_trace()
         x = self.final_norm(x)
         logits = self.out_head(x)
         return logits
@@ -239,27 +254,90 @@ txt1 = "Every effort moves you"
 txt2 = "Every day holds a"
 
 
-import ipdb
-
-ipdb.set_trace()
+# ipdb.set_trace()
 txt1_tokens = tokenizer.encode(txt1)
 txt2_tokens = tokenizer.encode(txt2)
 
 batch.append(torch.tensor(txt1_tokens))
 batch.append(torch.tensor(txt2_tokens))
 
-ipdb.set_trace()
+# ipdb.set_trace()
 
 
 batch = torch.stack(batch, dim=0)
 
 
-ipdb.set_trace()
+# ipdb.set_trace()
 
 
 torch.manual_seed(123)
-model = DummyGPTModel(GPT_CFG)
+model = GPTModel(GPT_CFG)
 
 logits = model(batch)
 print("Output shape: ", logits.shape)
 print("Output: ", logits)
+
+
+def calcualte_model_size():
+    total_params = sum(p.numel() for p in model.parameters())
+    print(f"Total parameters = {total_params}")
+
+    out_head_params = sum(p.numel() for p in model.out_head.parameters())
+    """
+    Substracting the out head params from total params is done to account for 
+    wieght tying. Weight tying is using the embedding 
+    table for out head since both are used for the same purpose. It's not done
+    in this version of the GPTModel but we wil eventually do it.
+    """
+    total_params_gpt_2 = total_params - out_head_params
+    print(f"Total gpt2 params {total_params_gpt_2:,}")
+
+    ff_params = 0
+
+    for block in model.trf_blocks:
+        for p in block.ff.parameters():
+            ff_params += p.numel()
+
+    print(f"feed forward params {ff_params:,}")
+
+    mha_params = 0
+
+    for block in model.trf_blocks:
+        for p in block.mha.parameters():
+            mha_params += p.numel()
+
+    print(f"mha params {mha_params:,}")
+
+    total_size_bytes = total_params * 4  # flaot32, so 4 bytes
+    total_size_mb = total_size_bytes / (1024 * 1024)
+    print(f"Total size of model: {total_size_mb:.2f}")
+
+
+calcualte_model_size()
+
+
+def generate(idx, max_new_tokens, context_size):
+
+    for _ in range(max_new_tokens):
+        idx_cond = idx[:, -context_size:]
+        with torch.no_grad():
+            logits = model(idx_cond)
+        # ipdb.set_trace()
+
+        logits = logits[:, -1, :]
+        probas = torch.softmax(logits, dim=-1)
+        idx_next = torch.argmax(probas, dim=-1, keepdim=True)
+        idx = torch.cat((idx, idx_next), dim=1)
+
+    return idx
+
+
+txt1 = "Dwight you ignorant "
+tokens = tokenizer.encode(txt1)
+
+batch = torch.stack([torch.tensor(tokens)])
+
+out = generate(batch, 3, 10)
+decoded_text = tokenizer.decode(out.squeeze().tolist())
+
+print("Generated text: ", decoded_text)
