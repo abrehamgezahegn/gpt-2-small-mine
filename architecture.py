@@ -4,37 +4,58 @@ from multi_head_attention import MiultiHeadAttention
 from torch import nn
 
 # gpt-2 small
-# GPT_CFG = {
-#     "n_layers": 12,  # Number of layers
-#     "vocab_size": 50_257,
-#     "emb_dim": 768,
-#     "drop_rate": 0.1,
-#     "context_length": 1024,
-#     "n_heads": 12,  # Number of attention heads
-#     "qkv_bias": False,
-# }
+GPT_CFG = {
+    "n_layers": 12,  # Number of layers
+    "vocab_size": 50_257,
+    "emb_dim": 768,
+    "context_length": 1024,
+    "n_heads": 12,  # Number of attention heads
+    "qkv_bias": False,
+    "drop_rate_shortcut": 0.1,  # drop rate for shortcut layer
+    "drop_rate_mha": 0.2,  # drop rate for multi head attetion
+    "drop_rate_emb": 0.15,  # drop rate for embedding
+}
 
 # gpt-2-medium
 # GPT_CFG = {
 #     "n_layers": 24,  # Number of layers
 #     "vocab_size": 50_257,
 #     "emb_dim": 1024,
-#     "drop_rate": 0.1,
 #     "context_length": 1024,
 #     "n_heads": 16,  # Number of attention heads
 #     "qkv_bias": False,
+# "drop_rate_shortcut": 0.1,
+# "drop_rate_mha": 0.1,
+# "drop_rate_emb": 0.1
 # }
 
 # gpt-2-large
-GPT_CFG = {
-    "n_layers": 36,  # Number of layers
-    "vocab_size": 50_257,
-    "emb_dim": 1280,
-    "drop_rate": 0.1,
-    "context_length": 1024,
-    "n_heads": 20,  # Number of attention heads
-    "qkv_bias": False,
-}
+# GPT_CFG = {
+#     "n_layers": 36,  # Number of layers
+#     "vocab_size": 50_257,
+#     "emb_dim": 1280,
+#     "drop_rate": 0.1,
+#     "context_length": 1024,
+#     "n_heads": 20,  # Number of attention heads
+#     "qkv_bias": False,
+# "drop_rate_shortcut": 0.1,
+# "drop_rate_mha": 0.1,
+# "drop_rate_emb": 0.1
+# }
+
+# # gpt-2-xl
+# GPT_CFG = {
+#     "n_layers": 48,  # Number of layers
+#     "vocab_size": 50_257,
+#     "emb_dim": 1600,
+#     "drop_rate": 0.1,
+#     "context_length": 1024,
+#     "n_heads": 25,  # Number of attention heads
+#     "qkv_bias": False,
+#     "drop_rate_shortcut": 0.1,
+# "drop_rate_mha": 0.1,
+# "drop_rate_emb": 0.1
+# }
 
 
 class LayerNorm(nn.Module):
@@ -153,7 +174,7 @@ class TransformerBlock(nn.Module):
     def __init__(self, cfg):
         super().__init__()
         self.mha = MiultiHeadAttention(
-            dropout=cfg["drop_rate"],
+            dropout=cfg["drop_rate_mha"],
             num_heads=cfg["n_heads"],
             context_length=cfg["context_length"],
             # context_length=6,
@@ -165,7 +186,7 @@ class TransformerBlock(nn.Module):
         self.ff = FeedForward(cfg)
         self.norm_1 = LayerNorm(emb_dim=cfg["emb_dim"])
         self.norm_2 = LayerNorm(emb_dim=cfg["emb_dim"])
-        self.drop_shortcut = nn.Dropout(cfg["drop_rate"])
+        self.drop_shortcut = nn.Dropout(cfg["drop_rate_shortcut"])
 
     def forward(self, x):
         shortcut = x
@@ -215,7 +236,7 @@ class GPTModel(nn.Module):
         super().__init__()
         self.tok_emb = nn.Embedding(cfg["vocab_size"], cfg["emb_dim"])
         self.pos_emb = nn.Embedding(cfg["context_length"], cfg["emb_dim"])
-        self.drop_emb = nn.Dropout(cfg["drop_rate"])
+        self.drop_emb = nn.Dropout(cfg["drop_rate_emb"])
         self.trf_blocks: TransformerBlock = nn.Sequential(
             *[TransformerBlock(cfg) for _ in range(cfg["n_layers"])]
         )
